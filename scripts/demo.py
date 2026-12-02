@@ -1,4 +1,3 @@
-"""Run a repeatable rewards demonstration in a temporary database."""
 from contextlib import closing
 
 from seed import initialize

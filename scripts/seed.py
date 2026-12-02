@@ -1,4 +1,3 @@
-"""Build deterministic, entirely synthetic demonstration records."""
 import argparse
 from pathlib import Path
 import sys
@@ -12,11 +11,10 @@ def initialize(path):
     with db:
         db.executemany('INSERT INTO Customer(name) VALUES(?)',[(f'Demo Customer {i}',) for i in range(1,13)])
         db.executemany('INSERT INTO Employee(name) VALUES(?)',[(f'Demo Employee {i}',) for i in range(1,5)])
-        db.executemany('INSERT INTO MenuItem(name,category,price_cents) VALUES(?,?,?)',[
+        db.executemany('INSERT INTO MenuItem(name,category,price_cents,stock_quantity) VALUES(?,?,?,100)',[
             ('Demo Biscuit Sandwich','Entree',1000),('Demo Breakfast Plate','Entree',1500),
             ('Demo Coffee','Drink',300),('Demo Tea','Drink',250),('Demo Side Potatoes','Side',400),
             ('Demo Fruit Cup','Side',500),('Demo Sweet Biscuit','Dessert',600),('Demo Juice','Drink',350)])
-    # Member 1 earns 120, redeems 100 on a $25 purchase, then earns 20.
     checkout(db,1,1,[(1,12)],timestamp='2026-11-01 09:00:00')
     checkout(db,2,1,[(1,1),(2,1)],True,timestamp='2026-11-02 09:00:00')
     for i in range(30):
@@ -26,7 +24,7 @@ def initialize(path):
 
 
 if __name__ == '__main__':
-    parser=argparse.ArgumentParser(description=__doc__)
+    parser=argparse.ArgumentParser(description='Build the sample restaurant database.')
     parser.add_argument('--reset',action='store_true',help='Delete and rebuild the demonstration database')
     args=parser.parse_args()
     if DEFAULT_DB.exists():

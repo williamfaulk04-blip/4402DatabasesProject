@@ -1,4 +1,3 @@
-"""Local classroom CLI. All monetary values are integer cents."""
 import argparse
 from collections import Counter
 from pathlib import Path
@@ -11,7 +10,45 @@ DEFAULT_DB = ROOT / 'data/restaurant.db'
 def connect(path=DEFAULT_DB):
     db = sqlite3.connect(path)
     db.execute('PRAGMA foreign_keys=ON')
+    try:
+        ensure_inventory(db)
+    except sqlite3.Error:
+        db.close()
+        raise
     return db
+
+
+def ensure_inventory(db):
+    columns = db.execute('PRAGMA table_info(MenuItem)').fetchall()
+    if not columns or any(column[1] == 'stock_quantity' for column in columns):
+        return
+    db.execute('BEGIN IMMEDIATE')
+    with db:
+        columns = db.execute('PRAGMA table_info(MenuItem)').fetchall()
+        if not any(column[1] == 'stock_quantity' for column in columns):
+            db.execute(
+                """ALTER TABLE MenuItem ADD COLUMN stock_quantity INTEGER NOT NULL DEFAULT 0
+                   CHECK(typeof(stock_quantity) = 'integer' AND stock_quantity >= 0)"""
+            )
+
+
+def adjust_stock(db, item, change):
+    if type(change) is not int or change == 0:
+        raise ValueError('Enter a positive quantity to add or remove.')
+    with db:
+        updated = db.execute(
+            """UPDATE MenuItem SET stock_quantity = stock_quantity + ?
+               WHERE menu_item_id = ? AND stock_quantity + ? >= 0""",
+            (change, item, change),
+        )
+        row = db.execute(
+            'SELECT stock_quantity FROM MenuItem WHERE menu_item_id = ?', (item,)
+        ).fetchone()
+        if row is None:
+            raise ValueError('Menu item does not exist.')
+        if not updated.rowcount:
+            raise ValueError(f'Cannot remove {-change} units. Only {row[0]} in stock.')
+    return row[0]
 
 
 def balance(db, customer):
@@ -26,8 +63,8 @@ def balance(db, customer):
 def checkout(db, employee, customer, items, redeem=False, timestamp=None):
     quantities = Counter()
     for item, quantity in items:
-        if quantity <= 0:
-            raise ValueError('Quantities must be positive')
+        if type(quantity) is not int or quantity <= 0:
+            raise ValueError('Quantities must be positive whole numbers')
         quantities[item] += quantity
     if not quantities:
         raise ValueError('An order needs at least one item')
@@ -38,15 +75,27 @@ def checkout(db, employee, customer, items, redeem=False, timestamp=None):
         points = balance(db, customer) if customer is not None else 0
         lines = []
         for item, quantity in quantities.items():
-            row = db.execute('SELECT price_cents FROM MenuItem WHERE menu_item_id=? AND available=1', (item,)).fetchone()
+            row = db.execute(
+                'SELECT name, price_cents, stock_quantity FROM MenuItem WHERE menu_item_id=? AND available=1',
+                (item,),
+            ).fetchone()
             if row is None:
                 raise ValueError(f'Menu item {item} is missing or unavailable')
-            lines.append((item, quantity, row[0]))
+            name, price, stock = row
+            if stock == 0:
+                raise ValueError(f'{name} is out of stock.')
+            if quantity > stock:
+                raise ValueError(f'Only {stock} in stock for {name}. Requested {quantity}.')
+            lines.append((item, quantity, price))
         subtotal = sum(qty * price for _, qty, price in lines)
         if redeem and (customer is None or points < 100 or subtotal < 500):
             raise ValueError('Redemption requires a member with 100 points and a subtotal of at least $5')
         discount = 500 if redeem else 0
         paid = subtotal - discount
+        db.executemany(
+            'UPDATE MenuItem SET stock_quantity = stock_quantity - ? WHERE menu_item_id = ?',
+            [(quantity, item) for item, quantity, _ in lines],
+        )
         order_id = db.execute(
             '''INSERT INTO CustomerOrder
                (customer_id, employee_id, created_at, subtotal_cents, discount_cents, paid_cents)
@@ -91,7 +140,7 @@ def order_item(value):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description='Manage the Vicious Biscuit menu, inventory, orders, and rewards.')
     parser.add_argument('--db', type=Path, default=DEFAULT_DB)
     sub = parser.add_subparsers(dest='command', required=True)
     for name in ['menu','customers','employees','queries']:
@@ -102,11 +151,16 @@ def main():
     add.add_argument('name')
     add.add_argument('category')
     add.add_argument('price_cents', type=int)
+    add.add_argument('--stock', type=int, default=0, help='Starting quantity on hand')
     update = sub.add_parser('menu-update')
     update.add_argument('item', type=int)
     update.add_argument('--price-cents', type=int)
     update.add_argument('--available',type=int,choices=[0,1])
     sub.add_parser('menu-delete').add_argument('item',type=int)
+    for command in ('stock-add', 'stock-remove'):
+        stock = sub.add_parser(command, help='Adjust the quantity on hand for a menu item')
+        stock.add_argument('item', type=int)
+        stock.add_argument('quantity', type=int)
     order = sub.add_parser('order')
     order.add_argument('--employee',type=int,required=True)
     order.add_argument('--customer',type=int)
@@ -118,8 +172,9 @@ def main():
     args = parser.parse_args()
     if not args.db.is_file():
         parser.error('Database not found. Run python3 scripts/seed.py first.')
-    db = connect(args.db)
+    db = None
     try:
+        db = connect(args.db)
         with db:
             if args.command in ['menu','customers','employees']:
                 table = {'menu':'MenuItem','customers':'Customer','employees':'Employee'}[args.command]
@@ -130,7 +185,12 @@ def main():
             elif args.command == 'balance':
                 print(f'{balance(db,args.customer)} points')
             elif args.command == 'menu-add':
-                result = db.execute('INSERT INTO MenuItem(name,category,price_cents) VALUES(?,?,?)',(args.name,args.category,args.price_cents))
+                if args.stock < 0:
+                    raise ValueError('Starting stock must be nonnegative.')
+                result = db.execute(
+                    'INSERT INTO MenuItem(name,category,price_cents,stock_quantity) VALUES(?,?,?,?)',
+                    (args.name, args.category, args.price_cents, args.stock),
+                )
                 print(f'Created menu item {result.lastrowid}')
             elif args.command == 'menu-update':
                 if args.price_cents is None and args.available is None:
@@ -153,6 +213,11 @@ def main():
                 if not result.rowcount:
                     raise ValueError('Menu item does not exist')
                 print('Menu item deleted')
+            elif args.command in ('stock-add', 'stock-remove'):
+                if args.quantity <= 0:
+                    raise ValueError('Quantity must be positive.')
+                change = args.quantity if args.command == 'stock-add' else -args.quantity
+                print(f'Menu item {args.item}: {adjust_stock(db, args.item, change)} in stock')
             elif args.command == 'queries':
                 queries(db)
             elif args.command == 'order':
@@ -161,7 +226,8 @@ def main():
     except (ValueError, OverflowError, sqlite3.Error) as error:
         parser.exit(1, f'Error: {error}\n')
     finally:
-        db.close()
+        if db is not None:
+            db.close()
 
 
 if __name__ == '__main__':

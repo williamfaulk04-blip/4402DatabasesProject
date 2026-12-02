@@ -42,17 +42,26 @@ python3 src/main.py --db data/cli-practice.db menu-update 9 --price-cents 550 --
 python3 src/main.py --db data/cli-practice.db menu-delete 9
 
 
-9. Run the SQL queries
+9. Manage inventory
+The menu command shows the quantity in stock. Add or remove units with the menu item's ID.
+python3 src/main.py --db data/cli-practice.db stock-add 1 10
+python3 src/main.py --db data/cli-practice.db stock-remove 1 3
+
+Use --stock 10 on menu-add to set an initial quantity. New items and items in older databases start at zero unless you enter stock. A completed order deducts the quantities purchased. If any item has too little stock, the whole order is rejected.
+
+To try inventory in the browser, run python3 scripts/local_app.py and open http://127.0.0.1:8765. Expand a menu item under Manage menu to add or remove units. Browser changes last until you reset or close the demo.
+
+10. Run the SQL queries
 Run all five test queries to view the results from the original database.
 python3 src/main.py queries
 
 
-10. Run the tests and demo
+11. Run the tests and demo
 Run the automated tests and rewards demonstration to check that everything works.
 python3 -m unittest discover -s tests -v
 python3 scripts/demo.py
 
 
-11. Reset the database
+12. Reset the database
 If needed, run the following command to restore the original sample data (this removes any changes made to the original database).
 python3 scripts/seed.py --reset

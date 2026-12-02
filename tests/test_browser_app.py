@@ -1,4 +1,3 @@
-"""HTTP integration checks for the browser sandbox; source data stays read-only."""
 import hashlib
 from html.parser import HTMLParser
 import http.client
@@ -103,6 +102,23 @@ class BrowserAppTests(unittest.TestCase):
         self.assertEqual((values['employee'], values['customer'], values['item_1'], values['redeem']), ('2','1','2','on'))
         self.assertIn('Completed orders<strong>32</strong>', body)
 
+    def test_inventory_from_menu_through_checkout(self):
+        body = self.post('/menu-add', name='QA Biscuit', category='Side',
+                         price_cents='450', available='1', stock='1')
+        self.assertIn('QA Biscuit', body)
+        body = self.post('/stock-adjust', item='9', direction='add', quantity='2')
+        self.assertIn('now has 3 in stock', body)
+        body = self.post('/stock-adjust', item='9', direction='remove', quantity='4')
+        self.assertIn('Cannot remove 4 units. Only 3 in stock', body)
+        body = self.post('/stock-adjust', item='9', direction='remove', quantity='1')
+        self.assertIn('now has 2 in stock', body)
+        body = self.post('/order', employee='1', item_9='2')
+        self.assertIn('Simulated payment: $9.00', body)
+        self.assertIn('Out of stock', body)
+        body = self.post('/order', employee='1', item_9='1')
+        self.assertIn('QA Biscuit is out of stock', body)
+        self.assertIn('Completed orders<strong>33</strong>', body)
+
     def test_rewards_and_guest(self):
         body = self.post('/order', employee='1', customer='1', item_1='6')
         self.assertIn('Demo Customer 1 - 100 pts', body)
@@ -117,7 +133,6 @@ class BrowserAppTests(unittest.TestCase):
         body = self.post('/menu-delete', item='1')
         self.assertIn('Mark it unavailable instead of deleting it.', body)
         body = self.post('/menu-update', item='1', name='Demo Biscuit Sandwich', category='Entree', price_cents='2000', available='1')
-        # Query 1 preserves the price of order 1 despite the new menu price.
         self.assertIn('<td>1000</td><td>12000</td>', body)
 
     def test_validation_and_form_escaping(self):

@@ -54,7 +54,7 @@
 <text x="102" y="763.52" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#ffffff">Employee</text>
 <text x="102" y="825.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">employee_id [PK]</text>
 <text x="102" y="868.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">name</text>
-<rect x="80" y="1110" width="540" height="307" fill="#f7faf7" stroke="#63796e" stroke-width="3"/>
+<rect x="80" y="1110" width="540" height="350" fill="#f7faf7" stroke="#63796e" stroke-width="3"/>
 <rect x="80" y="1110" width="540" height="66" fill="#315e50" stroke="#315e50" stroke-width="3"/>
 <text x="102" y="1153.52" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#ffffff">MenuItem</text>
 <text x="102" y="1215.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">menu_item_id [PK]</text>
@@ -62,6 +62,7 @@
 <text x="102" y="1301.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">category</text>
 <text x="102" y="1344.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">price_cents</text>
 <text x="102" y="1387.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">available</text>
+<text x="102" y="1430.92" font-family="Arial, sans-serif" font-size="26" font-weight="400" fill="#243a36">stock_quantity</text>
 <rect x="830" y="650" width="560" height="307" fill="#f7faf7" stroke="#63796e" stroke-width="3"/>
 <rect x="830" y="650" width="560" height="66" fill="#315e50" stroke="#315e50" stroke-width="3"/>
 <text x="852" y="693.52" font-family="Arial, sans-serif" font-size="31" font-weight="700" fill="#ffffff">CustomerOrder</text>

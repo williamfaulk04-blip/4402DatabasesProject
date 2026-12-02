@@ -4,7 +4,8 @@ CREATE TABLE Employee (employee_id INTEGER PRIMARY KEY, name TEXT NOT NULL CHECK
 CREATE TABLE MenuItem (
  menu_item_id INTEGER PRIMARY KEY, name TEXT NOT NULL CHECK(length(trim(name)) > 0),
  category TEXT NOT NULL, price_cents INTEGER NOT NULL CHECK(price_cents > 0),
- available INTEGER NOT NULL DEFAULT 1 CHECK(available IN (0,1))
+ available INTEGER NOT NULL DEFAULT 1 CHECK(available IN (0,1)),
+ stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK(typeof(stock_quantity) = 'integer' AND stock_quantity >= 0)
 );
 CREATE TABLE CustomerOrder (
  order_id INTEGER PRIMARY KEY, customer_id INTEGER REFERENCES Customer(customer_id),

@@ -1,13 +1,16 @@
-"""Render report diagrams as PNG and editable SVG (requires Pillow)."""
 from pathlib import Path
 from html import escape
+import os
 from PIL import Image, ImageDraw, ImageFont
 
 OUT=Path(__file__).resolve().parents[1]/'docs/diagrams'
 W,H=2400,1800
-FONT='/System/Library/Fonts/Supplemental/Arial.ttf'
-BOLD='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
-# On other systems, set FONT and BOLD to installed TrueType font paths.
+if os.name == 'nt':
+ FONT = str(Path(os.environ['WINDIR']) / 'Fonts/arial.ttf')
+ BOLD = str(Path(os.environ['WINDIR']) / 'Fonts/arialbd.ttf')
+else:
+ FONT='/System/Library/Fonts/Supplemental/Arial.ttf'
+ BOLD='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
 INK='#243a36'; GREEN='#315e50'; LINE='#63796e'; PAPER='#ffffff'; MUTED='#586960'
 
 class Canvas:
@@ -46,14 +49,12 @@ class Canvas:
  def save(self,name):
   OUT.mkdir(exist_ok=True,parents=True)
   self.im.save(OUT/(name+'.png'),dpi=(220,220))
-  (OUT/(name+'.svg')).write_text('\n'.join(self.svg+['</svg>']))
+  (OUT/(name+'.svg')).write_text('\n'.join(self.svg+['</svg>']), encoding='utf-8', newline='\n')
 
 def base(title,subtitle):
  c=Canvas(); c.text(80,50,'VICIOUS BISCUIT  /  CSC4402',25,True,GREEN)
  c.text(80,100,title,54,True); c.text(80,175,subtitle,28,color=MUTED); return c
 
-# Arrangement avoids crossed relationship lines. Counts denote participation
-# by an individual entity instance in the adjacent relationship.
 c=base('Entity–relationship diagram','Compact E-R notation: entity boxes contain attributes; diamonds name relationships.')
 c.line([(620,380),(1610,380)]); c.diamond(1115,380,'owns'); c.tag(650,337,'0..N'); c.tag(1510,337,'1')
 c.line([(620,450),(830,690)]); c.diamond(725,570,'places'); c.tag(640,470,'0..N'); c.tag(765,650,'0..1')
@@ -63,7 +64,7 @@ c.line([(1390,940),(1610,1130)]); c.diamond(1500,1035,'contains'); c.tag(1405,96
 c.line([(620,1310),(1610,1310)]); c.diamond(1115,1310,'appears in'); c.tag(650,1262,'0..N'); c.tag(1520,1262,'1')
 c.box(80,290,540,'Customer',['customer_id [PK]','name'])
 c.box(80,720,540,'Employee',['employee_id [PK]','name'])
-c.box(80,1110,540,'MenuItem',['menu_item_id [PK]','name','category','price_cents','available'])
+c.box(80,1110,540,'MenuItem',['menu_item_id [PK]','name','category','price_cents','available','stock_quantity'])
 c.box(830,650,560,'CustomerOrder',['order_id [PK]','created_at','subtotal_cents','discount_cents','paid_cents'])
 c.box(1610,290,690,'RewardsTransaction',['transaction_id [PK]','points_change','transaction_type','created_at'])
 c.box(1610,1110,690,'OrderItem',['order + menu item [composite PK]','quantity','unit_price_cents'])
@@ -75,7 +76,6 @@ c.text(80,1695,'An order generates at most one earn entry and one redeem entry. 
 c.save('entity-relationship')
 
 c=base('Relational schema','Six relations with primary keys, foreign keys, data types, and key constraints.')
-# Arrows point from referencing relation to referenced relation.
 c.line([(830,745),(700,745),(700,390),(620,390)],True); c.tag(715,485,'FK 1')
 c.line([(830,788),(620,788)],True); c.tag(670,745,'FK 2')
 c.line([(1610,405),(1460,405),(1460,250),(350,250),(350,290)],True); c.tag(1020,212,'FK 3')
@@ -84,7 +84,7 @@ c.line([(1610,1190),(1480,1190),(1480,995),(1390,995)],True); c.tag(1485,1110,'F
 c.line([(1610,1310),(620,1310)],True); c.tag(1060,1265,'FK 6')
 c.box(80,290,540,'Customer',['PK  customer_id : INTEGER','     name : TEXT'])
 c.box(80,720,540,'Employee',['PK  employee_id : INTEGER','     name : TEXT'])
-c.box(80,1110,540,'MenuItem',['PK  menu_item_id : INTEGER','     name : TEXT','     category : TEXT','     price_cents : INTEGER','     available : INTEGER'])
+c.box(80,1110,540,'MenuItem',['PK  menu_item_id : INTEGER','     name : TEXT','     category : TEXT','     price_cents : INTEGER','     available : INTEGER','     stock_quantity : INTEGER'])
 c.box(830,620,560,'CustomerOrder',['PK  order_id : INTEGER','FK  customer_id : INTEGER *','FK  employee_id : INTEGER','     created_at : TEXT','     subtotal_cents : INTEGER','     discount_cents : INTEGER','     paid_cents : INTEGER'])
 c.box(1610,290,690,'RewardsTransaction',['PK  transaction_id : INTEGER','FK  customer_id : INTEGER','FK  order_id : INTEGER','     points_change : INTEGER','     transaction_type : TEXT','     created_at : TEXT'])
 c.box(1610,1110,690,'OrderItem',['PK, FK  order_id : INTEGER','PK, FK  menu_item_id : INTEGER','        quantity : INTEGER','        unit_price_cents : INTEGER'])
